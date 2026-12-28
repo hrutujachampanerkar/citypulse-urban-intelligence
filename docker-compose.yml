@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: citypulse-db
+    environment:
+      POSTGRES_USER: citypulse
+      POSTGRES_PASSWORD: citypulse_dev_password
+      POSTGRES_DB: citypulse
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citypulse -d citypulse"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: citypulse-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://citypulse:citypulse_dev_password@db:5432/citypulse
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      ENABLE_SCHEDULER: "true"
+      ENABLE_SIMULATION_FALLBACK: "true"
+      OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
+      TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: citypulse-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
